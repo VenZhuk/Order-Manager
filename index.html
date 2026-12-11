@@ -244,9 +244,10 @@ function doPost(e) {
         return INITIAL_TICKETS.map(t => ({ ...t }));
       }
 
+      const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyliuk9StULKb7wQZMKg-P2Iv0iKPmOoKToW3hXLU2w4upRho7RDGkFV8cMAt7I6bQF/exec';
       const SHEETS_URL_KEY = 'nocode_lr3_sheets_url';
       function getSheetsUrl() {
-        try { return localStorage.getItem(SHEETS_URL_KEY) || ''; } catch (e) { return ''; }
+        try { return localStorage.getItem(SHEETS_URL_KEY) || DEFAULT_SHEETS_URL; } catch (e) { return DEFAULT_SHEETS_URL; }
       }
       function setSheetsUrl(url) {
         try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
@@ -557,7 +558,6 @@ function doPost(e) {
           rejectOpen = false;
           renderDetails();
         });
-        const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyliuk9StULKb7wQZMKg-P2Iv0iKPmOoKToW3hXLU2w4upRho7RDGkFV8cMAt7I6bQF/exec';
         document.getElementById('btnConfirmReject')?.addEventListener('click', () => {
           const reason = (document.getElementById('rejectReasonInput')?.value || '').trim();
           const errEl = document.getElementById('rejectError');
