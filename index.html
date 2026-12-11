@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ЛР3 — Застосунок заявок (No-code прототип)</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div class="max-w-4xl mx-auto px-4 py-6">
+    <header class="bg-white border border-slate-200 rounded-2xl p-4 sm:p-5 shadow-sm mb-5">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+          <span class="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-full">
+            ЛР3 • No-code прототип
+          </span>
+          <h1 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1.5">Застосунок обліку заявок</h1>
+          <p class="text-xs sm:text-sm text-slate-500 mt-0.5">
+            Реєстр синтетичних заявок (A-01..A-04+), автоматична черга та переходи статусів
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-2 bg-slate-100 rounded-xl p-1">
+            <button id="roleApplicantBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition">
+              Заявник
+            </button>
+            <button id="roleAdminBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg transition">
+              Відповідальний
+            </button>
+          </div>
+          <button id="sheetsBtn" type="button" class="px-3 py-1.5 text-xs font-semibold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-xl transition">
+            Google Sheets: <span id="sheetsStatusLabel">Локально</span>
+          </button>
+          <button id="resetDemoBtn" type="button" class="px-3 py-1.5 text-xs font-medium text-slate-600 hover:text-slate-900 bg-white border border-slate-200 hover:bg-slate-100 rounded-xl transition">
+            Скинути дані
+          </button>
+        </div>
+      </div>
+
+      <div id="roleNotice" class="mt-3 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-xl px-3 py-2"></div>
+
+      <nav class="flex gap-2 mt-4 border-t border-slate-100 pt-3">
+        <button id="tabList" type="button" class="flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-xl transition">
+          Список заявок
+        </button>
+        <button id="tabCreate" type="button" class="flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-xl transition">
+          + Нова заявка
+        </button>
+        <button id="tabDetails" type="button" class="flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-xl transition">
+          Деталі заявки
+        </button>
+      </nav>
+    </header>
+
+    <div id="toast" class="hidden fixed bottom-5 right-5 z-50 max-w-sm bg-slate-900 text-white text-sm px-4 py-3 rounded-xl shadow-lg"></div>
+
+    <div id="sheetsModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+      <div class="bg-white border border-slate-200 rounded-2xl max-w-lg w-full p-5 shadow-xl space-y-4 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between">
+          <h3 class="text-base font-bold text-slate-900">Підключення до Google Sheets (Apps Script)</h3>
+          <button id="closeSheetsModal" type="button" class="text-slate-400 hover:text-slate-700 text-lg font-bold px-2">✕</button>
+        </div>
+        <p class="text-xs text-slate-600 leading-relaxed">
+          Вставте URL вебзастосунку Google Apps Script (формат <code class="bg-slate-100 px-1 rounded">https://script.google.com/macros/s/.../exec</code>), щоб синхронізувати заявки напряму з таблицею Google Sheets.
+        </p>
+        <div>
+          <label for="sheetsUrlInput" class="block text-xs font-semibold text-slate-700 mb-1">URL вебзастосунку Apps Script</label>
+          <input id="sheetsUrlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="w-full text-sm border border-slate-300 rounded-xl px-3 py-2 focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="saveSheetsBtn" type="button" class="px-4 py-2 text-xs font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition">Зберегти і завантажити</button>
+          <button id="syncNowBtn" type="button" class="px-4 py-2 text-xs font-semibold text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition">Синхронізувати зараз</button>
+          <button id="disconnectSheetsBtn" type="button" class="px-3 py-2 text-xs font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-xl transition">Працювати локально</button>
+        </div>
+        <div class="border-t border-slate-100 pt-3">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-xs font-semibold text-slate-700">Код для Google Таблиці (Розширення → Apps Script):</span>
+            <button id="copyScriptBtn" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">Копіювати код</button>
+          </div>
+          <pre id="appsScriptCode" class="text-[11px] bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto leading-relaxed">function doGet() {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const data = sheet.getDataRange().getValues();
+  const rows = data.slice(1).filter(r =&gt; r[0]).map(r =&gt; ({
+    id: String(r[0]), theme: String(r[1] || ''), category: String(r[2] || 'інше'),
+    description: String(r[3] || ''), status: String(r[4] || 'нова'), rejectReason: String(r[6] || '')
+  }));
+  return ContentService.createTextOutput(JSON.stringify({ ok: true, rows }))
+    .setMimeType(ContentService.MimeType.JSON);
+}
+function doPost(e) {
+  const sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  const body = JSON.parse(e.postData.contents);
+  const t = body.ticket;
+  const data = sheet.getDataRange().getValues();
+  let rowIdx = -1;
+  for (let i = 1; i &lt; data.length; i++) {
+    if (String(data[i][0]) === String(t.id)) { rowIdx = i + 1; break; }
+  }
+  const vals = [t.id, t.theme, t.category, t.description, t.status, body.queue || '', t.rejectReason || ''];
+  if (rowIdx &gt; 0) sheet.getRange(rowIdx, 1, 1, 7).setValues([vals]);
+  else sheet.appendRow(vals);
+  return ContentService.createTextOutput(JSON.stringify({ ok: true }))
+    .setMimeType(ContentService.MimeType.JSON);
+}</pre>
+        </div>
+      </div>
+    </div>
+
+    <section id="viewList" class="space-y-4">
+      <div class="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+        <div class="flex flex-col sm:flex-row gap-3 sm:items-center sm:justify-between">
+          <div class="flex flex-wrap gap-2">
+            <button id="filterAllBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border transition">
+              Усі (<span id="countAll">0</span>)
+            </button>
+            <button id="filterNewBtn" type="button" class="px-3 py-1.5 text-xs font-medium rounded-lg border transition">
+              Лише нові (<span id="countNew">0</span>)
+            </button>
+          </div>
+          <div class="flex gap-2 flex-1 sm:max-w-xs">
+            <select id="categoryFilter" class="w-full text-sm border border-slate-200 rounded-xl px-3 py-1.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="all">Усі категорії</option>
+              <option value="обладнання">обладнання</option>
+              <option value="мережа">мережа</option>
+              <option value="інше">інше</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div id="ticketsList" class="space-y-3"></div>
+    </section>
+
+    <section id="viewCreate" class="hidden">
+      <div class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm">
+        <h2 class="text-lg font-semibold text-slate-900">Нова заявка</h2>
+        <p class="text-xs text-slate-500 mt-1">
+          Службові поля (<code class="bg-slate-100 px-1 rounded">ID</code>, <code class="bg-slate-100 px-1 rounded">Статус</code>, <code class="bg-slate-100 px-1 rounded">Черга</code>) приховані від заявника та формуються автоматично.
+        </p>
+
+        <form id="createForm" class="mt-4 space-y-4" novalidate>
+          <div>
+            <label for="inputTheme" class="block text-sm font-medium text-slate-700 mb-1">
+              Тема <span class="text-rose-600">*</span>
+            </label>
+            <input id="inputTheme" type="text" placeholder="Напр.: Потрібен доступ до спільної папки курсу"
+              class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+
+          <div>
+            <label for="inputCategory" class="block text-sm font-medium text-slate-700 mb-1">
+              Категорія <span class="text-rose-600">*</span>
+            </label>
+            <select id="inputCategory" class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="">Оберіть категорію...</option>
+              <option value="обладнання">обладнання</option>
+              <option value="мережа">мережа</option>
+              <option value="інше">інше</option>
+            </select>
+          </div>
+
+          <div>
+            <label for="inputDesc" class="block text-sm font-medium text-slate-700 mb-1">
+              Опис <span class="text-rose-600">*</span>
+            </label>
+            <textarea id="inputDesc" rows="3"
+              placeholder="Опишіть, що саме не працює, у якому кабінеті або на якому ресурсі виникла проблема та за яких умов (без персональних даних)"
+              class="w-full text-sm border border-slate-300 rounded-xl px-3.5 py-2.5 focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+          </div>
+
+          <div id="formError" class="hidden text-sm text-rose-700 bg-rose-50 border border-rose-200 rounded-xl px-3.5 py-2.5"></div>
+
+          <div class="flex items-center gap-3 pt-1">
+            <button type="submit" class="px-5 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shadow-sm">
+              Надіслати заявку
+            </button>
+            <button id="cancelCreateBtn" type="button" class="px-4 py-2.5 text-sm font-medium text-slate-600 hover:text-slate-900 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+              Скасувати
+            </button>
+          </div>
+        </form>
+      </div>
+    </section>
+
+    <section id="viewDetails" class="hidden">
+      <div id="detailCard" class="bg-white border border-slate-200 rounded-2xl p-5 sm:p-6 shadow-sm"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      const STORAGE_KEY = 'nocode_lr3_tickets_v1';
+
+      const INITIAL_TICKETS = [
+        {
+          id: 'A-01',
+          theme: 'Проєктор не показує зображення',
+          category: 'обладнання',
+          description: 'У кабінеті після ввімкнення проєктора екран залишається синім, сигнал із кабелю не передається.',
+          status: 'нова',
+          rejectReason: ''
+        },
+        {
+          id: 'A-02',
+          theme: 'Не відкривається навчальний сайт',
+          category: 'мережа',
+          description: "При спробі відкрити навчальний портал браузер видає помилку з'єднання на пристроях у класі.",
+          status: 'в роботі',
+          rejectReason: ''
+        },
+        {
+          id: 'A-03',
+          theme: 'Миша не реагує',
+          category: 'обладнання',
+          description: 'Курсор не рухається після підключення миші до іншого USB-порту на робочому місці.',
+          status: 'виконана',
+          rejectReason: ''
+        }
+      ];
+
+      function calcQueue(category, status) {
+        if (status === 'виконана') return 'закрита (не в роботі)';
+        if (status === 'відхилена') return 'відхилена';
+        if (category === 'обладнання') return 'технічна';
+        if (category === 'мережа') return 'мережна';
+        if (category === 'інше') return 'загальна';
+        return 'перевірити';
+      }
+
+      function loadTickets() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          }
+        } catch (e) {}
+        return INITIAL_TICKETS.map(t => ({ ...t }));
+      }
+
+      const SHEETS_URL_KEY = 'nocode_lr3_sheets_url';
+      function getSheetsUrl() {
+        try { return localStorage.getItem(SHEETS_URL_KEY) || ''; } catch (e) { return ''; }
+      }
+      function setSheetsUrl(url) {
+        try { localStorage.setItem(SHEETS_URL_KEY, url); } catch (e) {}
+      }
+      function updateSheetsBadge() {
+        const lbl = document.getElementById('sheetsStatusLabel');
+        if (lbl) lbl.textContent = getSheetsUrl() ? 'Підключено' : 'Локально';
+      }
+      async function syncTicketToSheets(ticket) {
+        const url = getSheetsUrl();
+        if (!url) return;
+        try {
+          await fetch(url, {
+            method: 'POST',
+            mode: 'no-cors',
+            headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+            body: JSON.stringify({ action: 'upsert', ticket, queue: calcQueue(ticket.category, ticket.status) })
+          });
+        } catch (e) {
+          showToast('Помилка запису в Google Sheets (дані збережено локально)');
+        }
+      }
+      async function loadFromSheets() {
+        const url = getSheetsUrl();
+        if (!url) return;
+        try {
+          const res = await fetch(url);
+          const json = await res.json();
+          if (json && json.ok && Array.isArray(json.rows) && json.rows.length > 0) {
+            tickets = json.rows;
+            saveTickets();
+            selectedId = tickets[0].id;
+            renderAll();
+            showToast('Завантажено заявки з Google Sheets (' + tickets.length + ')');
+          } else {
+            showToast('Таблиця порожня або не повернула рядків');
+          }
+        } catch (e) {
+          showToast('Не вдалося з’єднатися з Google Sheets');
+        }
+      }
+
+      function saveTickets(changedTicket) {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(tickets));
+        } catch (e) {}
+        if (changedTicket) syncTicketToSheets(changedTicket);
+      }
+
+      let tickets = loadTickets();
+      let activeTab = 'list';
+      let role = 'admin';
+      let filterMode = 'all';
+      let categoryFilter = 'all';
+      let selectedId = tickets[0] ? tickets[0].id : null;
+      let rejectOpen = false;
+
+      const els = {
+        roleApplicantBtn: document.getElementById('roleApplicantBtn'),
+        roleAdminBtn: document.getElementById('roleAdminBtn'),
+        roleNotice: document.getElementById('roleNotice'),
+        resetDemoBtn: document.getElementById('resetDemoBtn'),
+        tabList: document.getElementById('tabList'),
+        tabCreate: document.getElementById('tabCreate'),
+        tabDetails: document.getElementById('tabDetails'),
+        viewList: document.getElementById('viewList'),
+        viewCreate: document.getElementById('viewCreate'),
+        viewDetails: document.getElementById('viewDetails'),
+        filterAllBtn: document.getElementById('filterAllBtn'),
+        filterNewBtn: document.getElementById('filterNewBtn'),
+        countAll: document.getElementById('countAll'),
+        countNew: document.getElementById('countNew'),
+        categoryFilter: document.getElementById('categoryFilter'),
+        ticketsList: document.getElementById('ticketsList'),
+        createForm: document.getElementById('createForm'),
+        inputTheme: document.getElementById('inputTheme'),
+        inputCategory: document.getElementById('inputCategory'),
+        inputDesc: document.getElementById('inputDesc'),
+        formError: document.getElementById('formError'),
+        cancelCreateBtn: document.getElementById('cancelCreateBtn'),
+        detailCard: document.getElementById('detailCard'),
+        toast: document.getElementById('toast')
+      };
+
+      let toastTimer = null;
+      function showToast(msg) {
+        els.toast.textContent = msg;
+        els.toast.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => els.toast.classList.add('hidden'), 3000);
+      }
+
+      function statusBadge(status) {
+        const map = {
+          'нова': 'bg-blue-50 text-blue-700 border-blue-200',
+          'в роботі': 'bg-amber-50 text-amber-800 border-amber-200',
+          'відхилена': 'bg-rose-50 text-rose-700 border-rose-200',
+          'виконана': 'bg-emerald-50 text-emerald-700 border-emerald-200'
+        };
+        return map[status] || 'bg-slate-100 text-slate-700 border-slate-200';
+      }
+
+      function escapeHtml(str) {
+        return String(str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;');
+      }
+
+      function renderHeader() {
+        const isApplicant = role === 'applicant';
+        els.roleApplicantBtn.className = isApplicant
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-indigo-700 shadow-sm'
+          : 'px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
+        els.roleAdminBtn.className = !isApplicant
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg bg-white text-indigo-700 shadow-sm'
+          : 'px-3 py-1.5 text-xs font-medium rounded-lg text-slate-600 hover:text-slate-900';
+
+        els.roleNotice.innerHTML = isApplicant
+          ? '<strong>Режим «Заявник» (інтерфейсна імітація):</strong> кнопки зміни статусу приховані в UI. Як зазначено у звіті ЛР3, приховування кнопок на клієнті не замінює серверного контролю прав.'
+          : '<strong>Режим «Відповідальний»:</strong> доступні дії зміни статусу («нова → в роботі», «нова → відхилена», «в роботі → виконана»). Перехід «виконана → нова» заблоковано.';
+
+        const tabMap = {
+          list: els.tabList,
+          create: els.tabCreate,
+          details: els.tabDetails
+        };
+        Object.entries(tabMap).forEach(([key, btn]) => {
+          btn.className = activeTab === key
+            ? 'flex-1 sm:flex-none px-4 py-2 text-sm font-semibold rounded-xl bg-indigo-600 text-white shadow-sm transition'
+            : 'flex-1 sm:flex-none px-4 py-2 text-sm font-medium rounded-xl text-slate-600 hover:bg-slate-100 transition';
+        });
+
+        els.viewList.classList.toggle('hidden', activeTab !== 'list');
+        els.viewCreate.classList.toggle('hidden', activeTab !== 'create');
+        els.viewDetails.classList.toggle('hidden', activeTab !== 'details');
+      }
+
+      function renderList() {
+        const newCount = tickets.filter(t => t.status === 'нова').length;
+        els.countAll.textContent = tickets.length;
+        els.countNew.textContent = newCount;
+
+        els.filterAllBtn.className = filterMode === 'all'
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-600 bg-indigo-50 text-indigo-700 transition'
+          : 'px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition';
+
+        els.filterNewBtn.className = filterMode === 'new'
+          ? 'px-3 py-1.5 text-xs font-semibold rounded-lg border border-indigo-600 bg-indigo-50 text-indigo-700 transition'
+          : 'px-3 py-1.5 text-xs font-medium rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition';
+
+        const filtered = tickets.filter(t => {
+          if (filterMode === 'new' && t.status !== 'нова') return false;
+          if (categoryFilter !== 'all' && t.category !== categoryFilter) return false;
+          return true;
+        });
+
+        if (filtered.length === 0) {
+          els.ticketsList.innerHTML = '<div class="bg-white border border-slate-200 rounded-2xl p-8 text-center text-sm text-slate-500">За обраним фільтром заявок не знайдено.</div>';
+          return;
+        }
+
+        els.ticketsList.innerHTML = filtered.map(t => {
+          const queue = calcQueue(t.category, t.status);
+          return `
+            <div data-id="${escapeHtml(t.id)}" class="ticket-row cursor-pointer bg-white border border-slate-200 hover:border-indigo-300 rounded-2xl p-4 shadow-sm transition">
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <div class="space-y-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-xs font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-md">${escapeHtml(t.id)}</span>
+                    <span class="text-xs font-medium text-indigo-700 bg-indigo-50 px-2 py-0.5 rounded-md">${escapeHtml(t.category)}</span>
+                    <span class="text-xs text-slate-500">Черга: <strong class="text-slate-700">${escapeHtml(queue)}</strong></span>
+                  </div>
+                  <h3 class="text-base font-semibold text-slate-900">${escapeHtml(t.theme)}</h3>
+                  <p class="text-sm text-slate-600 line-clamp-2">${escapeHtml(t.description)}</p>
+                </div>
+                <span class="text-xs font-semibold border px-2.5 py-1 rounded-full ${statusBadge(t.status)}">
+                  ${escapeHtml(t.status)}
+                </span>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        els.ticketsList.querySelectorAll('.ticket-row').forEach(row => {
+          row.addEventListener('click', () => {
+            selectedId = row.getAttribute('data-id');
+            rejectOpen = false;
+            activeTab = 'details';
+            renderAll();
+          });
+        });
+      }
+
+      function renderDetails() {
+        const ticket = tickets.find(t => t.id === selectedId) || tickets[0];
+        if (!ticket) {
+          els.detailCard.innerHTML = '<p class="text-sm text-slate-500">Оберіть заявку зі списку.</p>';
+          return;
+        }
+        selectedId = ticket.id;
+        const queue = calcQueue(ticket.category, ticket.status);
+        const isAdmin = role === 'admin';
+
+        let actionsHtml = '';
+        if (isAdmin) {
+          if (ticket.status === 'нова') {
+            actionsHtml = `
+              <div class="flex flex-wrap gap-2 pt-2">
+                <button id="btnStartWork" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition">
+                  Взяти в роботу
+                </button>
+                <button id="btnOpenReject" type="button" class="px-4 py-2 text-sm font-semibold text-rose-700 bg-rose-50 hover:bg-rose-100 border border-rose-200 rounded-xl transition">
+                  Відхилити заявку
+                </button>
+              </div>
+              ${rejectOpen ? `
+                <div class="mt-3 p-3.5 bg-rose-50 border border-rose-200 rounded-xl space-y-2.5">
+                  <label for="rejectReasonInput" class="block text-xs font-semibold text-rose-900">Причина відхилення (обов'язково):</label>
+                  <input id="rejectReasonInput" type="text" placeholder="Напр.: Дублікат звернення A-01" class="w-full text-sm border border-rose-300 rounded-lg px-3 py-2 bg-white focus:outline-none focus:ring-2 focus:ring-rose-500" />
+                  <div id="rejectError" class="hidden text-xs text-rose-700 font-medium"></div>
+                  <div class="flex gap-2">
+                    <button id="btnConfirmReject" type="button" class="px-3.5 py-1.5 text-xs font-semibold text-white bg-rose-600 hover:bg-rose-700 rounded-lg transition">Підтвердити відхилення</button>
+                    <button id="btnCancelReject" type="button" class="px-3.5 py-1.5 text-xs font-medium text-slate-700 bg-white border border-slate-200 rounded-lg transition">Скасувати</button>
+                  </div>
+                </div>
+              ` : ''}
+            `;
+          } else if (ticket.status === 'в роботі') {
+            actionsHtml = `
+              <div class="flex flex-wrap gap-2 pt-2">
+                <button id="btnComplete" type="button" class="px-4 py-2 text-sm font-semibold text-white bg-emerald-600 hover:bg-emerald-700 rounded-xl transition">
+                  Позначити виконаною
+                </button>
+              </div>
+            `;
+          } else if (ticket.status === 'виконана') {
+            actionsHtml = `
+              <div class="pt-2 flex flex-wrap items-center gap-3">
+                <button id="btnForbiddenReturn" type="button" class="px-4 py-2 text-sm font-medium text-slate-400 bg-slate-100 border border-slate-200 rounded-xl cursor-not-allowed">
+                  Повернути в «нова» (заборонено)
+                </button>
+                <span class="text-xs text-slate-500">Перехід «виконана → нова» заблоковано правилом застосунку.</span>
+              </div>
+            `;
+          }
+        }
+
+        els.detailCard.innerHTML = `
+          <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
+            <div class="flex items-center gap-2">
+              <span class="text-xs font-bold text-slate-600 bg-slate-100 px-2.5 py-1 rounded-lg">${escapeHtml(ticket.id)}</span>
+              <span class="text-xs font-medium text-indigo-700 bg-indigo-50 px-2.5 py-1 rounded-lg">${escapeHtml(ticket.category)}</span>
+            </div>
+            <span class="text-xs font-semibold border px-3 py-1 rounded-full ${statusBadge(ticket.status)}">${escapeHtml(ticket.status)}</span>
+          </div>
+
+          <div class="mt-4 space-y-3">
+            <h2 class="text-lg font-bold text-slate-900">${escapeHtml(ticket.theme)}</h2>
+            <p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(ticket.description)}</p>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 pt-2">
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-xs text-slate-500">Автоматична черга</div>
+                <div class="text-sm font-semibold text-slate-900 mt-0.5">${escapeHtml(queue)}</div>
+              </div>
+              <div class="bg-slate-50 border border-slate-200 rounded-xl p-3">
+                <div class="text-xs text-slate-500">Постійний ключ (Key)</div>
+                <div class="text-sm font-semibold text-slate-900 mt-0.5">${escapeHtml(ticket.id)} (не _RowNumber)</div>
+              </div>
+            </div>
+            ${ticket.rejectReason ? `
+              <div class="bg-rose-50 border border-rose-200 rounded-xl p-3">
+                <div class="text-xs font-semibold text-rose-800">Причина відхилення</div>
+                <div class="text-sm text-rose-900 mt-0.5">${escapeHtml(ticket.rejectReason)}</div>
+              </div>
+            ` : ''}
+          </div>
+
+          <div class="mt-5 pt-4 border-t border-slate-100">
+            ${actionsHtml}
+            <div class="mt-4">
+              <button id="btnBackToList" type="button" class="text-xs font-medium text-indigo-600 hover:text-indigo-800">
+                ← Повернутися до списку заявок
+              </button>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('btnBackToList')?.addEventListener('click', () => {
+          activeTab = 'list';
+          renderAll();
+        });
+
+        document.getElementById('btnStartWork')?.addEventListener('click', () => {
+          ticket.status = 'в роботі';
+          saveTickets(ticket);
+          showToast(`Заявку ${ticket.id} переведено у статус «в роботі»`);
+          renderAll();
+        });
+
+        document.getElementById('btnOpenReject')?.addEventListener('click', () => {
+          rejectOpen = true;
+          renderDetails();
+        });
+
+        document.getElementById('btnCancelReject')?.addEventListener('click', () => {
+          rejectOpen = false;
+          renderDetails();
+        });
+        const DEFAULT_SHEETS_URL = 'https://script.google.com/macros/s/AKfycbyliuk9StULKb7wQZMKg-P2Iv0iKPmOoKToW3hXLU2w4upRho7RDGkFV8cMAt7I6bQF/exec';
+        document.getElementById('btnConfirmReject')?.addEventListener('click', () => {
+          const reason = (document.getElementById('rejectReasonInput')?.value || '').trim();
+          const errEl = document.getElementById('rejectError');
+          if (!reason) {
+            errEl.textContent = 'Вкажіть коротку причину відхилення.';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          ticket.status = 'відхилена';
+          ticket.rejectReason = reason;
+          rejectOpen = false;
+          saveTickets(ticket);
+          showToast(`Заявку ${ticket.id} відхилено`);
+          renderAll();
+        });
+
+        document.getElementById('btnComplete')?.addEventListener('click', () => {
+          ticket.status = 'виконана';
+          saveTickets(ticket);
+          showToast(`Заявку ${ticket.id} позначено як «виконана»`);
+          renderAll();
+        });
+
+        document.getElementById('btnForbiddenReturn')?.addEventListener('click', () => {
+          showToast('Заборонено: виконана заявка не може повернутися у статус «нова».');
+        });
+      }
+
+      function renderAll() {
+        renderHeader();
+        renderList();
+        renderDetails();
+      }
+
+      els.roleApplicantBtn.addEventListener('click', () => {
+        role = 'applicant';
+        rejectOpen = false;
+        renderAll();
+      });
+      els.roleAdminBtn.addEventListener('click', () => {
+        role = 'admin';
+        renderAll();
+      });
+      els.tabList.addEventListener('click', () => {
+        activeTab = 'list';
+        renderAll();
+      });
+      els.tabCreate.addEventListener('click', () => {
+        activeTab = 'create';
+        els.formError.classList.add('hidden');
+        renderAll();
+      });
+      els.tabDetails.addEventListener('click', () => {
+        activeTab = 'details';
+        renderAll();
+      });
+
+      els.filterAllBtn.addEventListener('click', () => {
+        filterMode = 'all';
+        renderList();
+      });
+      els.filterNewBtn.addEventListener('click', () => {
+        filterMode = 'new';
+        renderList();
+      });
+      els.categoryFilter.addEventListener('change', (e) => {
+        categoryFilter = e.target.value;
+        renderList();
+      });
+
+      els.cancelCreateBtn.addEventListener('click', () => {
+        activeTab = 'list';
+        renderAll();
+      });
+
+      els.createForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const theme = els.inputTheme.value.trim();
+        const category = els.inputCategory.value;
+        const desc = els.inputDesc.value.trim();
+
+        if (!theme || !category || !desc) {
+          els.formError.textContent = 'Заповніть усі обов’язкові поля: Тема, Категорія та Опис.';
+          els.formError.classList.remove('hidden');
+          return;
+        }
+
+        const nextNum = tickets.length + 1;
+        const newId = 'A-' + String(nextNum).padStart(2, '0');
+        const created = {
+          id: newId,
+          theme,
+          category,
+          description: desc,
+          status: 'нова',
+          rejectReason: ''
+        };
+        tickets.unshift(created);
+        saveTickets(created);
+        els.createForm.reset();
+        els.formError.classList.add('hidden');
+        selectedId = newId;
+        activeTab = 'list';
+        showToast(`Створено заявку ${newId} зі статусом «нова»`);
+        renderAll();
+      });
+
+      els.resetDemoBtn.addEventListener('click', () => {
+        tickets = INITIAL_TICKETS.map(t => ({ ...t }));
+        saveTickets();
+        selectedId = tickets[0].id;
+        filterMode = 'all';
+        categoryFilter = 'all';
+        els.categoryFilter.value = 'all';
+        rejectOpen = false;
+        showToast('Відновлено початкові синтетичні дані (A-01..A-03)');
+        renderAll();
+      });
+
+      document.getElementById('sheetsBtn')?.addEventListener('click', () => {
+        document.getElementById('sheetsUrlInput').value = getSheetsUrl();
+        document.getElementById('sheetsModal').classList.remove('hidden');
+      });
+      document.getElementById('closeSheetsModal')?.addEventListener('click', () => {
+        document.getElementById('sheetsModal').classList.add('hidden');
+      });
+      document.getElementById('saveSheetsBtn')?.addEventListener('click', async () => {
+        const url = document.getElementById('sheetsUrlInput').value.trim();
+        if (!url.startsWith('https://')) {
+          showToast('Введіть коректний https:// URL скрипта');
+          return;
+        }
+        setSheetsUrl(url);
+        updateSheetsBadge();
+        document.getElementById('sheetsModal').classList.add('hidden');
+        await loadFromSheets();
+      });
+      document.getElementById('syncNowBtn')?.addEventListener('click', loadFromSheets);
+      document.getElementById('disconnectSheetsBtn')?.addEventListener('click', () => {
+        setSheetsUrl('');
+        updateSheetsBadge();
+        document.getElementById('sheetsModal').classList.add('hidden');
+        showToast('Перемкнуто в локальний режим');
+      });
+      document.getElementById('copyScriptBtn')?.addEventListener('click', () => {
+        const code = document.getElementById('appsScriptCode').textContent;
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(code).then(() => showToast('Код скопійовано')).catch(() => {});
+        } else {
+          const ta = document.createElement('textarea');
+          ta.value = code;
+          document.body.appendChild(ta);
+          ta.select();
+          document.execCommand('copy');
+          document.body.removeChild(ta);
+          showToast('Код скопійовано');
+        }
+      });
+
+      updateSheetsBadge();
+      renderAll();
+      if (getSheetsUrl()) loadFromSheets();
+    })();
+  </script>
+</body>
+</html>
